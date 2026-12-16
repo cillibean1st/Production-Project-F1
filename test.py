@@ -863,14 +863,23 @@ else:
             else:
                 st.warning("Trend data is currently unavailable.")
 
+
     elif z == "anom":
         anomalies_df = detect_anomalies(
             telemetry_df,
-            features=["Speed", "Throttle"],
-            min_speed=100,
-            min_throttle=50,
+            features=["speed", "throttle"],
         )
-        st.dataframe(anomalies_df[anomalies_df["is_anomaly"]])
+
+        st.subheader("Detected Anomalies")
+        if anomalies_df is not None and not anomalies_df.empty:
+            st.metric("Anomaly Count", len(anomalies_df))
+            st.dataframe(anomalies_df, use_container_width=True)
+
+        else:
+            st.info("No anomalies detected for the current telemetry selection.")
+        if st.button("Back to Overview", key="back_from_anom"):
+            st.session_state.zoomed_view = None
+            st.rerun()
 
 
 st.sidebar.write("---")
