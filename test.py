@@ -315,8 +315,66 @@ def zoom_btn(label, key):
             st.session_state.zoomed_view = key
             st.rerun()
 
+# --- 6. ANOMALIES DETECTION ---
+def detect_anomalies(
+    df: pd.DataFrame,
+    features: list[str],
+    contamination: float = 0.02,
+    random_state: int = 42,
+    rolling_window: int = 5,
+    min_speed: float | None = None,
+    min_throttle: float | None = None,
+    speed_col: str = "Speed",
+    throttle_col: str = "Throttle",
+) -> pd.DataFrame:
+    out = df.copy()
+    out["is_anomaly"] = False
+    out["anomaly_score"] = np.nan
+    out["eligible_for_detection"] = True
 
-# --- 6. SIDEBAR & GLOBAL CONTROLS ---
+    if out.empty or not features:
+        return out
+
+    valid_features = [col for col in features if col in out.columns]
+    if not valid_features:
+        return out
+
+    mask = pd.Series(True, index=out.index)
+
+    if min_speed is not None and speed_col in out.columns:
+        mask &= out[speed_col].fillna(0) >= min_speed
+
+    if min_throttle is not None and throttle_col in out.columns:
+        mask &= out[throttle_col].fillna(0) >= min_throttle
+
+    if rolling_window and rolling_window > 1:
+        smoothed = out[valid_features].rolling(
+            window=rolling_window, min_periods=1, center=True
+        ).median()
+    else:
+        smoothed = out[valid_features]
+
+    eligible = smoothed.loc[mask].dropna()
+    out.loc[~mask, "eligible_for_detection"] = False
+
+    if len(eligible) < 2:
+        return out
+
+    n_estimators = min(200, max(50, len(eligible)))
+    model = IsolationForest(
+        n_estimators=n_estimators,
+        contamination=contamination,
+        random_state=random_state,
+    )
+
+    preds = model.fit_predict(eligible)
+    scores = model.decision_function(eligible)
+
+    out.loc[eligible.index, "is_anomaly"] = preds == -1
+    out.loc[eligible.index, "anomaly_score"] = scores
+
+    return out
+# --- 7. SIDEBAR & GLOBAL CONTROLS ---
 st.sidebar.image("F1-logo.png", width=100)
 st.sidebar.header("Race Control")
 
@@ -351,7 +409,7 @@ pred_life = int(model_life.predict([[tr_id, dr_id, tm_id, co_id]])[0])
 all_strats = get_all_strategies(pred_life, tr_id, dr_id, tm_id, tot_laps, start_tyre, sc_active, sc_start, sc_end,
                                 rain_active, heavy_rain, rain_start, rain_end)
 
-# --- 7. MAIN DASHBOARD ---
+# --- 8. MAIN DASHBOARD ---
 st.title(f"PIT WALL: {sel_track} 2026")
 
 # 1. Define Selected Strategy
@@ -415,6 +473,8 @@ if st.session_state.zoomed_view is None:
     with r3c2:
         zoom_btn("Weather Report", "weather");
         st.caption("24°C | Track: 38°C")
+    with r4c1:
+        zoom_btn("Anomolies/ pits", "Anom" );
 
 else:
     z = st.session_state.zoomed_view
@@ -799,6 +859,16 @@ else:
                 st.pyplot(fig)
             else:
                 st.warning("Trend data is currently unavailable.")
+
+    elif zoom_view == "anom":
+        anomalies_df = detect_anomalies(
+            telemetry_df,
+            features=["Speed", "Throttle"],
+            min_speed=100,
+            min_throttle=50,
+        )
+        st.dataframe(anomalies_df[anomalies_df["is_anomaly"]])
+
 
 st.sidebar.write("---")
 st.sidebar.image("AndrewPepper.jpg", width=300)
