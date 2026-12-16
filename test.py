@@ -446,7 +446,7 @@ if st.session_state.zoomed_view is None:
     r1c1, r1c2 = st.columns(2);
     r2c1, r2c2 = st.columns(2);
     r3c1, r3c2 = st.columns(2);
-    r4c1 = st.columns(1)
+    r4c1 = st.columns(2)
 
     with r1c1:
         zoom_btn("Strategy Forecast", "tele")
