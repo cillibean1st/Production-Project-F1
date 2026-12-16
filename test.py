@@ -863,7 +863,7 @@ else:
             else:
                 st.warning("Trend data is currently unavailable.")
 
-    elif zoom_view == "anom":
+    elif z == "anom":
         anomalies_df = detect_anomalies(
             telemetry_df,
             features=["Speed", "Throttle"],
