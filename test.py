@@ -445,7 +445,8 @@ st.divider()
 if st.session_state.zoomed_view is None:
     r1c1, r1c2 = st.columns(2);
     r2c1, r2c2 = st.columns(2);
-    r3c1, r3c2 = st.columns(2)
+    r3c1, r3c2 = st.columns(2);
+    r4c1 = st.columns(1)
     with r1c1:
         zoom_btn("Strategy Forecast", "tele")
         if charts:
@@ -475,6 +476,7 @@ if st.session_state.zoomed_view is None:
         st.caption("24°C | Track: 38°C")
     with r4c1:
         zoom_btn("Anomolies/ pits", "Anom" );
+        st.caption("Detection for development")
 
 else:
     z = st.session_state.zoomed_view
