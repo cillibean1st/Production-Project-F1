@@ -475,7 +475,20 @@ sel_track = st.sidebar.selectbox("Grand Prix", sorted(mappings['Track'].classes_
 
 if app_mode == "Editing Mode":
     openf1_session_key = OPENF1_2025_SESSIONS.get(sel_track, "9495")
-else:
+    if edit_mode:
+        dummy_telemetry = [
+            {"speed": 295.0, "throttle": 100.0},
+            {"speed": 298.0, "throttle": 100.0},
+            {"speed": 292.0, "throttle": 98.0},
+            {"speed": 296.0, "throttle": 100.0},
+            {"speed": 294.0, "throttle": 99.0},
+            {"speed": 297.0, "throttle": 100.0},
+            {"speed": 95.0, "throttle": 15.0},  # Forced drop / anomaly
+            {"speed": 295.0, "throttle": 100.0},
+            {"speed": 410.0, "throttle": 100.0},  # Forced spike / anomaly
+        ]
+        telemetry_buffer.extend(dummy_telemetry)
+    telemetry_buffer.extend(dummy_telemetry)
     openf1_session_key = "latest"
 
 sel_drv_code = st.sidebar.selectbox("Driver", list(drivers.keys()), format_func=lambda x: f"{x} - {drivers[x]}")
@@ -964,6 +977,8 @@ else:
                 features=["speed", "throttle"],
             )
             st.dataframe(anomalies_df)
+        else:
+            st.info("No telemetry samples buffered yet.")
 
 st.sidebar.write("---")
 st.sidebar.image("AndrewPepper.jpg", width=300)
