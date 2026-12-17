@@ -475,6 +475,7 @@ sel_track = st.sidebar.selectbox("Grand Prix", sorted(mappings['Track'].classes_
 
 if app_mode == "Editing Mode":
     openf1_session_key = OPENF1_2025_SESSIONS.get(sel_track, "9495")
+    telemetry_buffer.extend(dummy_telemetry)
     if edit_mode:
         dummy_telemetry = [
             {"speed": 295.0, "throttle": 100.0},
@@ -489,6 +490,8 @@ if app_mode == "Editing Mode":
         ]
         telemetry_buffer.extend(dummy_telemetry)
     telemetry_buffer.extend(dummy_telemetry)
+    st.session_state.dummy_loaded = True
+else:
     openf1_session_key = "latest"
 
 sel_drv_code = st.sidebar.selectbox("Driver", list(drivers.keys()), format_func=lambda x: f"{x} - {drivers[x]}")
