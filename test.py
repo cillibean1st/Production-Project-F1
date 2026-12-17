@@ -510,9 +510,8 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
             st.dataframe(anomalies_df)
         else:
             st.info("No telemetry samples buffered yet.")
-            #Note: Make sure detect_anomalies is imported or defined above run_app as well.)
+            # Note: Make sure detect_anomalies is imported or defined above run_app as well.)
 
-Once you paste this into your file, are you hitting any errors when you run it, or do you want to adjust how z is passed into run_app?
 
 
 # Example usage with simulated live pit-stop events
