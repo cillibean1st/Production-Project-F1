@@ -957,8 +957,6 @@ else:
 
 
     elif z == "Anom":
-        st.write("Pit Stop Anomalies:", st.session_state.pit_alerts)
-
         if len(telemetry_buffer) > 0:
             window_df = pd.DataFrame(telemetry_buffer)
             anomalies_df = detect_anomalies(
