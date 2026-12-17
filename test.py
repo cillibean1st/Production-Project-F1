@@ -423,24 +423,6 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
     elif not edit_mode:
         st.session_state.dummy_loaded = False
 
-    # 4. Anomaly branch when z == "Anom"
-    if z == "Anom":
-        if st.session_state.pit_alerts:
-            st.subheader("Pit Stop Anomalies")
-            st.dataframe(pd.DataFrame(st.session_state.pit_alerts))
-        else:
-            st.info("No pit stop anomalies detected yet.")
-
-        if len(telemetry_buffer) > 0:
-            window_df = pd.DataFrame(telemetry_buffer)
-            anomalies_df = detect_anomalies(
-                window_df,
-                features=["speed", "throttle"],
-            )
-            st.subheader("Telemetry Anomalies")
-            st.dataframe(anomalies_df)
-        else:
-            st.info("No telemetry samples buffered yet.")
 
 
 # --- 6.2 ANOMALIES DETECTION ---
@@ -993,15 +975,23 @@ else:
 
 
     elif z == "Anom":
-        if len(telemetry_buffer) > 0:
-            window_df = pd.DataFrame(telemetry_buffer)
-            anomalies_df = detect_anomalies(
-                window_df,
-                features=["speed", "throttle"],
-            )
-            st.dataframe(anomalies_df)
-        else:
-            st.info("No telemetry samples buffered yet.")
+        if z == "Anom":
+            if st.session_state.pit_alerts:
+                st.subheader("Pit Stop Anomalies")
+                st.dataframe(pd.DataFrame(st.session_state.pit_alerts))
+            else:
+                st.info("No pit stop anomalies detected yet.")
+
+            if len(telemetry_buffer) > 0:
+                window_df = pd.DataFrame(telemetry_buffer)
+                anomalies_df = detect_anomalies(
+                    window_df,
+                    features=["speed", "throttle"],
+                )
+                st.subheader("Telemetry Anomalies")
+                st.dataframe(anomalies_df)
+            else:
+                st.info("No telemetry samples buffered yet.")
 
 st.sidebar.write("---")
 st.sidebar.image("AndrewPepper.jpg", width=300)
