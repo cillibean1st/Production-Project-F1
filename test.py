@@ -388,6 +388,23 @@ class PitStopAnomalyDetector:
             "is_anomaly": bool(is_anomaly),
         }
 
+    telemetry_buffer.extend(dummy_telemetry)
+    if edit_mode:
+        dummy_telemetry = [
+            {"speed": 295.0, "throttle": 100.0},
+            {"speed": 298.0, "throttle": 100.0},
+            {"speed": 292.0, "throttle": 98.0},
+            {"speed": 296.0, "throttle": 100.0},
+            {"speed": 294.0, "throttle": 99.0},
+            {"speed": 297.0, "throttle": 100.0},
+            {"speed": 95.0, "throttle": 15.0},  # Forced drop / anomaly
+            {"speed": 295.0, "throttle": 100.0},
+            {"speed": 410.0, "throttle": 100.0},  # Forced spike / anomaly
+        ]
+        telemetry_buffer.extend(dummy_telemetry)
+    telemetry_buffer.extend(dummy_telemetry)
+    st.session_state.dummy_loaded = True
+
 
 # Example usage with simulated live pit-stop events
 if __name__ == "__main__":
