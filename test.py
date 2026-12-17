@@ -982,6 +982,11 @@ else:
             st.subheader("Pit Stop Anomalies")
             st.dataframe(pd.DataFrame(st.session_state.pit_alerts))
 
+
+        telemetry_buffer = st.session_state.setdefault(
+            "telemetry_buffer", deque(maxlen=100)
+        )
+
         if len(telemetry_buffer) > 0:
             window_df = pd.DataFrame(telemetry_buffer)
             anomalies_df = detect_anomalies(
