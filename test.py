@@ -327,7 +327,27 @@ class PitStopEvent:
     lap: int
     duration_sec: float
 
+def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -> None:
+    # 1. Initialize once before the loop (persists across Streamlit reruns)
+    if "pit_detector" not in st.session_state:
+        st.session_state.pit_detector = PitStopAnomalyDetector(window_size=20, z_threshold=2.5)
+    if "pit_alerts" not in st.session_state:
+        st.session_state.pit_alerts = []
+    if "telemetry_buffer" not in st.session_state:
+        st.session_state.telemetry_buffer = deque(maxlen=100)
 
+    detector = st.session_state.pit_detector
+    telemetry_buffer = st.session_state.telemetry_buffer
+
+    # 2. Stream loop: ingest pit stops (detector manages its own buffer)
+    for event in events:
+        result = detector.ingest(event)
+        if result and result["is_anomaly"]:
+            st.session_state.pit_alerts.append(result)
+
+    # Optional separate buffer if you also run detect_anomalies on speed/throttle
+    for sample in telemetry_samples:
+        telemetry_buffer.append(sample)
 class PitStopAnomalyDetector:
     def __init__(self, window_size: int = 20, z_threshold: float = 2.5):
         self.window_size = window_size
