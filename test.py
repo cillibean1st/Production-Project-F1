@@ -327,88 +327,6 @@ class PitStopEvent:
     lap: int
     duration_sec: float
 
-def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -> None:
-    # 1. Initialize once before the loop (persists across Streamlit reruns)
-    if "pit_detector" not in st.session_state:
-        st.session_state.pit_detector = PitStopAnomalyDetector(window_size=20, z_threshold=2.5)
-    if "pit_alerts" not in st.session_state:
-        st.session_state.pit_alerts = []
-    if "telemetry_buffer" not in st.session_state:
-        st.session_state.telemetry_buffer = deque(maxlen=100)
-
-    detector = st.session_state.pit_detector
-    telemetry_buffer = st.session_state.telemetry_buffer
-
-    # 2. Stream loop: ingest pit stops (detector manages its own buffer)
-    for event in events:
-        result = detector.ingest(event)
-        if result and result["is_anomaly"]:
-            st.session_state.pit_alerts.append(result)
-
-    # Optional separate buffer if you also run detect_anomalies on speed/throttle
-    for sample in telemetry_samples:
-        telemetry_buffer.append(sample)
-class PitStopAnomalyDetector:
-    def __init__(self, window_size: int = 20, z_threshold: float = 2.5):
-        self.window_size = window_size
-        self.z_threshold = z_threshold
-        self.buffer: deque[dict] = deque(maxlen=window_size)
-
-    def ingest(self, event: PitStopEvent) -> dict | None:
-        self.buffer.append({
-            "driver": event.driver,
-            "lap": event.lap,
-            "duration_sec": event.duration_sec,
-        })
-
-        # Need a few samples before computing meaningful rolling stats
-        if len(self.buffer) < 4:
-            return None
-
-        df = pd.DataFrame(self.buffer)
-        history = df["duration_sec"].iloc[:-1]
-        latest = df["duration_sec"].iloc[-1]
-
-        mean = history.mean()
-        std = history.std(ddof=1)
-
-        # Avoid division by zero if all prior pit stops have identical duration
-        if pd.isna(std) or std == 0:
-            return None
-
-        z_score = (latest - mean) / std
-        is_anomaly = z_score > self.z_threshold
-
-        return {
-            "driver": event.driver,
-            "lap": event.lap,
-            "duration_sec": latest,
-            "rolling_mean": round(float(mean), 3),
-            "z_score": round(float(z_score), 2),
-            "is_anomaly": bool(is_anomaly),
-        }
-
-    telemetry_buffer.extend(dummy_telemetry)
-    if edit_mode:
-        dummy_telemetry = [
-            {"speed": 295.0, "throttle": 100.0},
-            {"speed": 298.0, "throttle": 100.0},
-            {"speed": 292.0, "throttle": 98.0},
-            {"speed": 296.0, "throttle": 100.0},
-            {"speed": 294.0, "throttle": 99.0},
-            {"speed": 297.0, "throttle": 100.0},
-            {"speed": 95.0, "throttle": 15.0},  # Forced drop / anomaly
-            {"speed": 295.0, "throttle": 100.0},
-            {"speed": 410.0, "throttle": 100.0},  # Forced spike / anomaly
-        ]
-        telemetry_buffer.extend(dummy_telemetry)
-    telemetry_buffer.extend(dummy_telemetry)
-    st.session_state.dummy_loaded = True@dataclass
-class PitStopEvent:
-    driver: str
-    lap: int
-    duration_sec: float
-
 
 class PitStopAnomalyDetector:
     def __init__(self, window_size: int = 20, z_threshold: float = 2.5):
@@ -452,7 +370,6 @@ class PitStopAnomalyDetector:
 
 
 def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -> None:
-    # 1. Initialize once per session (persists across Streamlit reruns)
     if "pit_detector" not in st.session_state:
         st.session_state.pit_detector = PitStopAnomalyDetector(window_size=20, z_threshold=2.5)
     if "pit_alerts" not in st.session_state:
@@ -465,19 +382,28 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
     detector = st.session_state.pit_detector
     telemetry_buffer = st.session_state.telemetry_buffer
 
-    # 2. Stream loop: ingest pit stops
     for event in events:
         result = detector.ingest(event)
         if result and result["is_anomaly"]:
             st.session_state.pit_alerts.append(result)
 
-    # Append live telemetry samples
     for sample in telemetry_samples:
         telemetry_buffer.append(sample)
 
-    # Optional editing/test toggle for forcing dummy anomalies once
     edit_mode = st.sidebar.checkbox("Editing Mode (Dummy Anomalies)", value=False)
     if edit_mode and not st.session_state.dummy_loaded:
+        dummy_events = [
+            PitStopEvent("VER", 12, 2.4),
+            PitStopEvent("LEC", 13, 2.5),
+            PitStopEvent("NOR", 14, 2.3),
+            PitStopEvent("PIA", 15, 2.6),
+            PitStopEvent("VER", 16, 8.4),
+        ]
+        for event in dummy_events:
+            result = detector.ingest(event)
+            if result and result["is_anomaly"]:
+                st.session_state.pit_alerts.append(result)
+
         dummy_telemetry = [
             {"speed": 295.0, "throttle": 100.0},
             {"speed": 298.0, "throttle": 100.0},
@@ -485,16 +411,15 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
             {"speed": 296.0, "throttle": 100.0},
             {"speed": 294.0, "throttle": 99.0},
             {"speed": 297.0, "throttle": 100.0},
-            {"speed": 95.0, "throttle": 15.0},   # Forced drop / anomaly
+            {"speed": 95.0, "throttle": 15.0},
             {"speed": 295.0, "throttle": 100.0},
-            {"speed": 410.0, "throttle": 100.0},  # Forced spike / anomaly
+            {"speed": 410.0, "throttle": 100.0},
         ]
         telemetry_buffer.extend(dummy_telemetry)
         st.session_state.dummy_loaded = True
     elif not edit_mode:
         st.session_state.dummy_loaded = False
 
-    # 3. Anomaly branch
     if z == "Anom":
         if st.session_state.pit_alerts:
             st.subheader("Pit Stop Anomalies")
@@ -510,7 +435,6 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
             st.dataframe(anomalies_df)
         else:
             st.info("No telemetry samples buffered yet.")
-            # Note: Make sure detect_anomalies is imported or defined above run_app as well.)
 
 
 
