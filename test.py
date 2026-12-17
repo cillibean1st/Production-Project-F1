@@ -314,8 +314,80 @@ def zoom_btn(label, key):
         if c[1].button("Zoom", key=f"zm_{key}"):
             st.session_state.zoomed_view = key
             st.rerun()
+# --- 6.1 ANOMALIES LIST ROLLING ---
 
-# --- 6. ANOMALIES DETECTION ---
+from collections import deque
+from dataclasses import dataclass
+import pandas as pd
+
+
+@dataclass
+class PitStopEvent:
+    driver: str
+    lap: int
+    duration_sec: float
+
+
+class PitStopAnomalyDetector:
+    def __init__(self, window_size: int = 20, z_threshold: float = 2.5):
+        self.window_size = window_size
+        self.z_threshold = z_threshold
+        self.buffer: deque[dict] = deque(maxlen=window_size)
+
+    def ingest(self, event: PitStopEvent) -> dict | None:
+        self.buffer.append({
+            "driver": event.driver,
+            "lap": event.lap,
+            "duration_sec": event.duration_sec,
+        })
+
+        # Need a few samples before computing meaningful rolling stats
+        if len(self.buffer) < 4:
+            return None
+
+        df = pd.DataFrame(self.buffer)
+        history = df["duration_sec"].iloc[:-1]
+        latest = df["duration_sec"].iloc[-1]
+
+        mean = history.mean()
+        std = history.std(ddof=1)
+
+        # Avoid division by zero if all prior pit stops have identical duration
+        if pd.isna(std) or std == 0:
+            return None
+
+        z_score = (latest - mean) / std
+        is_anomaly = z_score > self.z_threshold
+
+        return {
+            "driver": event.driver,
+            "lap": event.lap,
+            "duration_sec": latest,
+            "rolling_mean": round(float(mean), 3),
+            "z_score": round(float(z_score), 2),
+            "is_anomaly": bool(is_anomaly),
+        }
+
+
+# Example usage with simulated live pit-stop events
+if __name__ == "__main__":
+    detector = PitStopAnomalyDetector(window_size=15, z_threshold=2.5)
+    live_stops = [
+        PitStopEvent("VER", 14, 2.3),
+        PitStopEvent("NOR", 15, 2.4),
+        PitStopEvent("LEC", 16, 2.2),
+        PitStopEvent("PIA", 17, 2.5),
+        PitStopEvent("RUS", 18, 2.3),
+        PitStopEvent("SAI", 19, 8.7),  # Slow / wheel gun issue
+    ]
+
+    for stop in live_stops:
+        result = detector.ingest(stop)
+        if result:
+            print(result)
+
+
+# --- 6.2 ANOMALIES DETECTION ---
 def detect_anomalies(
     df: pd.DataFrame,
     features: list[str],
@@ -865,22 +937,15 @@ else:
 
 
     elif z == "Anom":
-        anomalies_df = detect_anomalies(
-            telemetry_df,
-            features=["speed", "throttle"],
-        )
+        st.write("Pit Stop Anomalies:", st.session_state.pit_alerts)
 
-        st.subheader("Detected Anomalies")
-        if anomalies_df is not None and not anomalies_df.empty:
-            st.metric("Anomaly Count", len(anomalies_df))
-            st.dataframe(anomalies_df, use_container_width=True)
-
-        else:
-            st.info("No anomalies detected for the current telemetry selection.")
-        if st.button("Back to Overview", key="back_from_anom"):
-            st.session_state.zoomed_view = None
-            st.rerun()
-
+        if len(telemetry_buffer) > 0:
+            window_df = pd.DataFrame(telemetry_buffer)
+            anomalies_df = detect_anomalies(
+                window_df,
+                features=["speed", "throttle"],
+            )
+            st.dataframe(anomalies_df)
 
 st.sidebar.write("---")
 st.sidebar.image("AndrewPepper.jpg", width=300)
