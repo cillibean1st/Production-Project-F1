@@ -369,10 +369,13 @@ class PitStopAnomalyDetector:
         }
 
 
-def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -> None:
-    # 1. Initialize state once per session so buffers persist across Streamlit reruns
+def run_app(
+    z: str, events: list[PitStopEvent], telemetry_samples: list[dict]
+) -> None:
     if "pit_detector" not in st.session_state:
-        st.session_state.pit_detector = PitStopAnomalyDetector(window_size=20, z_threshold=2.5)
+        st.session_state.pit_detector = PitStopAnomalyDetector(
+            window_size=20, z_threshold=2.5
+        )
     if "pit_alerts" not in st.session_state:
         st.session_state.pit_alerts = []
     if "telemetry_buffer" not in st.session_state:
@@ -383,7 +386,6 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
     detector = st.session_state.pit_detector
     telemetry_buffer = st.session_state.telemetry_buffer
 
-    # 2. Ingest live pit stop events and telemetry samples
     for event in events:
         result = detector.ingest(event)
         if result and result["is_anomaly"]:
@@ -392,15 +394,16 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
     for sample in telemetry_samples:
         telemetry_buffer.append(sample)
 
-    # 3. Editing mode toggle to force dummy anomalies once per activation
-    edit_mode = st.sidebar.checkbox("Editing Mode (Dummy Anomalies)", value=False)
+    edit_mode = st.sidebar.checkbox(
+        "Editing Mode (Dummy Anomalies)", value=False
+    )
     if edit_mode and not st.session_state.dummy_loaded:
         dummy_events = [
             PitStopEvent("VER", 12, 2.4),
             PitStopEvent("LEC", 13, 2.5),
             PitStopEvent("NOR", 14, 2.3),
             PitStopEvent("PIA", 15, 2.6),
-            PitStopEvent("VER", 16, 8.4),  # Forced slow pit stop anomaly
+            PitStopEvent("VER", 16, 8.4),
         ]
         for event in dummy_events:
             result = detector.ingest(event)
@@ -414,9 +417,9 @@ def run_app(z: str, events: list[PitStopEvent], telemetry_samples: list[dict]) -
             {"speed": 296.0, "throttle": 100.0},
             {"speed": 294.0, "throttle": 99.0},
             {"speed": 297.0, "throttle": 100.0},
-            {"speed": 95.0, "throttle": 15.0},   # Forced drop / anomaly
+            {"speed": 95.0, "throttle": 15.0},
             {"speed": 295.0, "throttle": 100.0},
-            {"speed": 410.0, "throttle": 100.0},  # Forced spike / anomaly
+            {"speed": 410.0, "throttle": 100.0},
         ]
         telemetry_buffer.extend(dummy_telemetry)
         st.session_state.dummy_loaded = True
@@ -975,23 +978,20 @@ else:
 
 
     elif z == "Anom":
-        if z == "Anom":
-            if st.session_state.pit_alerts:
-                st.subheader("Pit Stop Anomalies")
-                st.dataframe(pd.DataFrame(st.session_state.pit_alerts))
-            else:
-                st.info("No pit stop anomalies detected yet.")
+        if st.session_state.get("pit_alerts"):
+            st.subheader("Pit Stop Anomalies")
+            st.dataframe(pd.DataFrame(st.session_state.pit_alerts))
 
-            if len(telemetry_buffer) > 0:
-                window_df = pd.DataFrame(telemetry_buffer)
-                anomalies_df = detect_anomalies(
-                    window_df,
-                    features=["speed", "throttle"],
-                )
-                st.subheader("Telemetry Anomalies")
-                st.dataframe(anomalies_df)
-            else:
-                st.info("No telemetry samples buffered yet.")
+        if len(telemetry_buffer) > 0:
+            window_df = pd.DataFrame(telemetry_buffer)
+            anomalies_df = detect_anomalies(
+                window_df,
+                features=["speed", "throttle"],
+            )
+            st.subheader("Telemetry Anomalies")
+            st.dataframe(anomalies_df)
+        else:
+            st.info("No telemetry samples buffered yet.")
 
 st.sidebar.write("---")
 st.sidebar.image("AndrewPepper.jpg", width=300)
